@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CTD-ICU 感染相关急性脑功能障碍判别模型 | MIMIC-IV</title>
+  <style>
+    :root {
+      --primary: #2c3e50;
+      --accent: #C0392B;
+      --accent2: #2C7FB8;
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --border: #dee2e6;
+      --text: #212529;
+      --muted: #6c757d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+      padding: 1rem;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+      padding: 2rem 2.5rem;
+    }
+    h1 { font-size: 1.45rem; margin: 0 0 .5rem; color: var(--primary); }
+    .subtitle { color: var(--muted); font-size: .95rem; margin-bottom: 1.5rem; }
+    .notice {
+      background: #fff3cd;
+      border-left: 4px solid #f0ad4e;
+      padding: .85rem 1rem;
+      border-radius: 6px;
+      font-size: .9rem;
+      margin-bottom: 1.5rem;
+    }
+    .notice strong { color: #856404; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .field { display: flex; flex-direction: column; }
+    .field label { font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+    .field small { color: var(--muted); font-size: .78rem; margin-top: .2rem; }
+    input[type="number"], select {
+      padding: .55rem .7rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 1rem;
+      transition: border-color .2s;
+    }
+    input[type="number"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px rgba(44,127,184,.12);
+    }
+    .row-binary { display: flex; gap: 1rem; align-items: center; margin-top: .25rem; }
+    .row-binary label { font-weight: 400; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+    .actions { display: flex; gap: .8rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    button {
+      padding: .65rem 1.3rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .95rem;
+      font-weight: 600;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #a93226; }
+    .btn-secondary { background: #e9ecef; color: var(--text); }
+    .btn-secondary:hover { background: #dee2e6; }
+    .result-box {
+      background: #f1f8ff;
+      border: 1px solid #c5e1ff;
+      border-radius: 8px;
+      padding: 1.2rem 1.4rem;
+      margin-bottom: 1.5rem;
+    }
+    .prob { font-size: 2.4rem; font-weight: 700; color: var(--accent); }
+    .risk-band { display: inline-block; padding: .35rem .8rem; border-radius: 20px; font-weight: 700; font-size: .85rem; margin-left: .6rem; }
+    .low { background: #d4edda; color: #155724; }
+    .intermediate { background: #fff3cd; color: #856404; }
+    .high { background: #f8d7da; color: #721c24; }
+    .details { font-size: .9rem; color: var(--muted); margin-top: .6rem; }
+    .equation {
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: .85rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin-bottom: 1.2rem;
+    }
+    .footer {
+      margin-top: 2rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: .82rem;
+      color: var(--muted);
+    }
+    .footer p { margin: .35rem 0; }
+    .ref { font-size: .82rem; color: var(--muted); margin-top: .5rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: .6rem; }
+    th, td { padding: .45rem .5rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; background: #f8f9fa; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>CTD-ICU 感染相关急性脑功能障碍判别模型</h1>
+  <div class="subtitle">MIMIC-IV 开发集（n = 617）| 10 变量简约 Logistic 模型</div>
+
+  <div class="notice">
+    <strong>研究与验证说明：</strong>
+    本计算器用于<strong>研究演示</strong>与<strong>辅助临床决策参考</strong>，尚未在前瞻性队列中验证。
+    外部验证（eICU-CRD, n = 110）显示截距需 −1.23 重校准；若目标人群患病率与 MIMIC 差异较大，建议本地重校准后再使用。
+  </div>
+
+  <div class="grid">
+    <div class="field">
+      <label for="bun_max">最高血尿素氮 BUN（mg/dL）</label>
+      <input type="number" id="bun_max" step="0.1" placeholder="例如 28">
+      <small>入住 ICU 后 24 h 内最大值</small>
+    </div>
+
+    <div class="field">
+      <label for="calcium_min">最低血钙（mg/dL）</label>
+      <input type="number" id="calcium_min" step="0.1" placeholder="例如 8.2">
+      <small>入住 ICU 后 24 h 内最小值</small>
+    </div>
+
+    <div class="field">
+      <label>最高体温 ≥ 38.0 °C</label>
+      <div class="row-binary">
+        <label><input type="radio" name="fever38" value="1"> 是</label>
+        <label><input type="radio" name="fever38" value="0" checked> 否</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>最低体温 &lt; 36.0 °C</label>
+      <div class="row-binary">
+        <label><input type="radio" name="hypotherm" value="1"> 是</label>
+        <label><input type="radio" name="hypotherm" value="0" checked> 否</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="nlr">中性粒细胞/淋巴细胞比值 NLR</label>
+      <input type="number" id="nlr" step="0.1" min="0.1" placeholder="例如 12.5">
+      <small>可输入绝对值比值或百分比比值；&lt; 0.1 按 0.1 处理</small>
+    </div>
+
+    <div class="field">
+      <label for="mbp_mean">平均动脉压 MAP 均值（mmHg）</label>
+      <input type="number" id="mbp_mean" step="1" placeholder="例如 78">
+      <small>入住 ICU 后 24 h 内平均值</small>
+    </div>
+
+    <div class="field">
+      <label for="resp_rate_mean">呼吸频率 均值（次/分）</label>
+      <input type="number" id="resp_rate_mean" step="0.1" placeholder="例如 22">
+      <small>入住 ICU 后 24 h 内平均值</small>
+    </div>
+
+    <div class="field">
+      <label>24 h 内使用血管活性药物</label>
+      <div class="row-binary">
+        <label><input type="radio" name="vaso_24h" value="1"> 是</label>
+        <label><input type="radio" name="vaso_24h" value="0" checked> 否</label>
+      </div>
+      <small>去甲肾上腺素、肾上腺素、多巴胺、血管加压素等</small>
+    </div>
+
+    <div class="field">
+      <label for="wbc_min">最低白细胞计数（K/µL）</label>
+      <input type="number" id="wbc_min" step="0.1" placeholder="例如 6.8">
+      <small>入住 ICU 后 24 h 内最小值</small>
+    </div>
+
+    <div class="field">
+      <label for="urineoutput">24 h 尿量（mL）</label>
+      <input type="number" id="urineoutput" step="10" min="0" placeholder="例如 1650">
+      <small>请填整数 mL（如 1650），勿填小数值；小数会损失精度</small>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="calculate()">计算感染相关概率</button>
+    <button class="btn-secondary" onclick="loadExample()">填入示例（中等风险）</button>
+    <button class="btn-secondary" onclick="resetForm()">重置</button>
+  </div>
+
+  <div class="result-box" id="result" style="display:none;">
+    <div>
+      <span class="prob" id="probText">--</span>
+      <span class="risk-band" id="riskBand">--</span>
+    </div>
+    <div class="details" id="riskDetail"></div>
+    <div class="details" id="lpDetail" style="margin-top:.4rem;"></div>
+  </div>
+
+  <h3>模型方程（原始尺度，可直接复制）</h3>
+  <div class="equation">logit(p) = 1.6493
+  + 0.0106 × BUN_max
+  − 0.3400 × Calcium_min
+  + 0.8743 × Fever38
+  − 0.7124 × Hypothermia
+  + 0.3239 × log(NLR)
+  − 0.0157 × MAP_mean
+  + 0.0685 × RespRate_mean
+  + 0.5342 × Vasopressor24h
+  + 0.0258 × WBC_min
+  − 0.0001 × UrineOutput24h
+
+p = exp(logit) / (1 + exp(logit))</div>
+
+  <h3>变量说明与单位</h3>
+  <table>
+    <thead><tr><th>变量</th><th>含义</th><th>单位/说明</th></tr></thead>
+    <tbody>
+      <tr><td>BUN_max</td><td>最高血尿素氮</td><td>mg/dL，入住 ICU 后 24 h 内</td></tr>
+      <tr><td>Calcium_min</td><td>最低血钙</td><td>mg/dL，入住 ICU 后 24 h 内</td></tr>
+      <tr><td>Fever38</td><td>发热</td><td>最高体温 ≥ 38.0 °C = 1，否则 0</td></tr>
+      <tr><td>Hypothermia</td><td>低体温</td><td>最低体温 &lt; 36.0 °C = 1，否则 0</td></tr>
+      <tr><td>NLR</td><td>中性粒/淋巴比</td><td>取自然对数后进入模型；&lt;0.1 按 0.1 处理</td></tr>
+      <tr><td>MAP_mean</td><td>平均动脉压均值</td><td>mmHg，入住 ICU 后 24 h 内</td></tr>
+      <tr><td>RespRate_mean</td><td>呼吸频率均值</td><td>次/分，入住 ICU 后 24 h 内</td></tr>
+      <tr><td>Vasopressor24h</td><td>血管活性药物</td><td>入住 ICU 后 24 h 内使用 = 1，否则 0</td></tr>
+      <tr><td>WBC_min</td><td>最低白细胞</td><td>K/µL，入住 ICU 后 24 h 内</td></tr>
+      <tr><td>UrineOutput24h</td><td>24 h 尿量</td><td>mL</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:1.5rem;">风险分层建议（本研究使用）</h3>
+  <table>
+    <thead><tr><th>预测概率</th><th>分层</th><th>临床解读</th></tr></thead>
+    <tbody>
+      <tr><td>&lt; 0.40</td><td><span class="risk-band low">低风险</span></td><td>感染相关急性脑功能障碍可能性低；仍需结合床旁培养与影像</td></tr>
+      <tr><td>0.40 – 0.60</td><td><span class="risk-band intermediate">中风险</span></td><td>需进一步鉴别；建议在等待培养时动态复评</td></tr>
+      <tr><td>≥ 0.60</td><td><span class="risk-band high">高风险</span></td><td>感染相关可能性高；经验性抗感染/病因学评估获益较大</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+<script>
+  const BETA = {
+    intercept: 1.6493,
+    bun_max: 0.0106,
+    calcium_min: -0.3400,
+    fever38: 0.8743,
+    hypotherm: -0.7124,
+    log_nlr: 0.3239,
+    mbp_mean: -0.0157,
+    resp_rate_mean: 0.0685,
+    vaso_24h: 0.5342,
+    wbc_min: 0.0258,
+    urineoutput: -0.0001
+  };
+
+  function getRadio(name) {
+    return parseFloat(document.querySelector('input[name="' + name + '"]:checked').value);
+  }
+
+  function getVal(id) {
+    const v = parseFloat(document.getElementById(id).value);
+    return isNaN(v) ? null : v;
+  }
+
+  function calculate() {
+    const bun = getVal('bun_max');
+    const ca = getVal('calcium_min');
+    const nlr = getVal('nlr');
+    const map = getVal('mbp_mean');
+    const rr = getVal('resp_rate_mean');
+    const wbc = getVal('wbc_min');
+    const uo = getVal('urineoutput');
+    const fever = getRadio('fever38');
+    const hypo = getRadio('hypotherm');
+    const vaso = getRadio('vaso_24h');
+
+    const missing = [];
+    if (bun === null) missing.push('BUN');
+    if (ca === null) missing.push('Calcium');
+    if (nlr === null) missing.push('NLR');
+    if (map === null) missing.push('MAP');
+    if (rr === null) missing.push('RespRate');
+    if (wbc === null) missing.push('WBC');
+    if (uo === null) missing.push('Urine output');
+    if (missing.length > 0) {
+      alert('请补全以下变量：' + missing.join('、'));
+      return;
+    }
+
+    const logNlr = Math.log(Math.max(nlr, 0.1));
+    let lp = BETA.intercept
+      + BETA.bun_max * bun
+      + BETA.calcium_min * ca
+      + BETA.fever38 * fever
+      + BETA.hypotherm * hypo
+      + BETA.log_nlr * logNlr
+      + BETA.mbp_mean * map
+      + BETA.resp_rate_mean * rr
+      + BETA.vaso_24h * vaso
+      + BETA.wbc_min * wbc
+      + BETA.urineoutput * uo;
+
+    const p = Math.exp(lp) / (1 + Math.exp(lp));
+    displayResult(p, lp);
+  }
+
+  function displayResult(p, lp) {
+    const box = document.getElementById('result');
+    const pct = (p * 100).toFixed(1) + '%';
+    let band = '', cls = '', detail = '';
+    if (p < 0.40) {
+      band = '低风险'; cls = 'low';
+      detail = '建议：继续常规监测，优先寻找非感染性脑功能障碍病因，培养与影像按需进行。';
+    } else if (p < 0.60) {
+      band = '中风险'; cls = 'intermediate';
+      detail = '建议：在等待微生物学结果期间动态复评；若临床高度怀疑感染，可考虑有限经验性覆盖。';
+    } else {
+      band = '高风险'; cls = 'high';
+      detail = '建议：感染相关急性脑功能障碍可能性高，经验性抗感染与病因学评估获益较大。';
+    }
+    document.getElementById('probText').textContent = pct;
+    const bandEl = document.getElementById('riskBand');
+    bandEl.textContent = band; bandEl.className = 'risk-band ' + cls;
+    document.getElementById('riskDetail').textContent = detail;
+    document.getElementById('lpDetail').textContent = '线性预测值 logit = ' + lp.toFixed(3) + '（截距已含）';
+    box.style.display = 'block';
+  }
+
+  function loadExample() {
+    document.getElementById('bun_max').value = 25;
+    document.getElementById('calcium_min').value = 8.0;
+    document.querySelector('input[name="fever38"][value="0"]').checked = true;
+    document.querySelector('input[name="hypotherm"][value="0"]').checked = true;
+    document.getElementById('nlr').value = 8;
+    document.getElementById('mbp_mean').value = 70;
+    document.getElementById('resp_rate_mean').value = 22;
+    document.querySelector('input[name="vaso_24h"][value="0"]').checked = true;
+    document.getElementById('wbc_min').value = 5;
+    document.getElementById('urineoutput').value = 1300;
+    calculate();
+  }
+
+  function resetForm() {
+    document.querySelectorAll('input[type="number"]').forEach(el => el.value = '');
+    document.querySelectorAll('input[type="radio"][value="0"]').forEach(el => el.checked = true);
+    document.getElementById('result').style.display = 'none';
+  }
+</script>
+</body>
+</html>

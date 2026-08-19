@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CTD-ICU Infection-Related Acute Brain Dysfunction Risk Calculator | MIMIC-IV</title>
+  <style>
+    :root {
+      --primary: #2c3e50;
+      --accent: #C0392B;
+      --accent2: #2C7FB8;
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --border: #dee2e6;
+      --text: #212529;
+      --muted: #6c757d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+      padding: 1rem;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+      padding: 2rem 2.5rem;
+    }
+    h1 { font-size: 1.45rem; margin: 0 0 .5rem; color: var(--primary); }
+    .subtitle { color: var(--muted); font-size: .95rem; margin-bottom: 1.5rem; }
+    .notice {
+      background: #fff3cd;
+      border-left: 4px solid #f0ad4e;
+      padding: .85rem 1rem;
+      border-radius: 6px;
+      font-size: .9rem;
+      margin-bottom: 1.5rem;
+    }
+    .notice strong { color: #856404; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .field { display: flex; flex-direction: column; }
+    .field label { font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+    .field small { color: var(--muted); font-size: .78rem; margin-top: .2rem; }
+    input[type="number"], select {
+      padding: .55rem .7rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 1rem;
+      transition: border-color .2s;
+    }
+    input[type="number"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px rgba(44,127,184,.12);
+    }
+    .row-binary { display: flex; gap: 1rem; align-items: center; margin-top: .25rem; }
+    .row-binary label { font-weight: 400; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+    .actions { display: flex; gap: .8rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    button {
+      padding: .65rem 1.3rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .95rem;
+      font-weight: 600;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #a93226; }
+    .btn-secondary { background: #e9ecef; color: var(--text); }
+    .btn-secondary:hover { background: #dee2e6; }
+    .result-box {
+      background: #f1f8ff;
+      border: 1px solid #c5e1ff;
+      border-radius: 8px;
+      padding: 1.2rem 1.4rem;
+      margin-bottom: 1.5rem;
+    }
+    .prob { font-size: 2.4rem; font-weight: 700; color: var(--accent); }
+    .risk-band { display: inline-block; padding: .35rem .8rem; border-radius: 20px; font-weight: 700; font-size: .85rem; margin-left: .6rem; }
+    .low { background: #d4edda; color: #155724; }
+    .intermediate { background: #fff3cd; color: #856404; }
+    .high { background: #f8d7da; color: #721c24; }
+    .details { font-size: .9rem; color: var(--muted); margin-top: .6rem; }
+    .equation {
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: .85rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin-bottom: 1.2rem;
+    }
+    .footer {
+      margin-top: 2rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: .82rem;
+      color: var(--muted);
+    }
+    .footer p { margin: .35rem 0; }
+    .ref { font-size: .82rem; color: var(--muted); margin-top: .5rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: .6rem; }
+    th, td { padding: .45rem .5rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; background: #f8f9fa; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>CTD-ICU Infection-Related Acute Brain Dysfunction Risk Calculator</h1>
+  <div class="subtitle">MIMIC-IV development cohort (n = 617) | 10-variable parsimonious logistic model</div>
+
+  <div class="notice">
+    <strong>Research &amp; validation note:</strong>
+    This calculator is intended for <strong>research demonstration</strong> and as an <strong>adjunct to clinical decision-making</strong>; it has not been validated in a prospective cohort.
+    External validation (eICU-CRD, n = 110) indicated that an intercept recalibration of <strong>&minus;1.23</strong> is required. If the target population's event prevalence differs substantially from MIMIC-IV, local recalibration is recommended before use.
+  </div>
+
+  <div class="grid">
+    <div class="field">
+      <label for="bun_max">Peak blood urea nitrogen, BUN (mg/dL)</label>
+      <input type="number" id="bun_max" step="0.1" placeholder="e.g. 28">
+      <small>Maximum within first 24 h of ICU admission</small>
+    </div>
+
+    <div class="field">
+      <label for="calcium_min">Nadir serum calcium (mg/dL)</label>
+      <input type="number" id="calcium_min" step="0.1" placeholder="e.g. 8.2">
+      <small>Minimum within first 24 h of ICU admission</small>
+    </div>
+
+    <div class="field">
+      <label>Peak temperature &ge; 38.0 &deg;C</label>
+      <div class="row-binary">
+        <label><input type="radio" name="fever38" value="1"> Yes</label>
+        <label><input type="radio" name="fever38" value="0" checked> No</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Nadir temperature &lt; 36.0 &deg;C</label>
+      <div class="row-binary">
+        <label><input type="radio" name="hypotherm" value="1"> Yes</label>
+        <label><input type="radio" name="hypotherm" value="0" checked> No</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="nlr">Neutrophil-to-lymphocyte ratio, NLR</label>
+      <input type="number" id="nlr" step="0.1" min="0.1" placeholder="e.g. 12.5">
+      <small>Enter absolute ratio; values &lt; 0.1 are floored to 0.1</small>
+    </div>
+
+    <div class="field">
+      <label for="mbp_mean">Mean arterial pressure, MAP (mmHg)</label>
+      <input type="number" id="mbp_mean" step="1" placeholder="e.g. 78">
+      <small>Mean within first 24 h of ICU admission</small>
+    </div>
+
+    <div class="field">
+      <label for="resp_rate_mean">Respiratory rate (breaths/min)</label>
+      <input type="number" id="resp_rate_mean" step="0.1" placeholder="e.g. 22">
+      <small>Mean within first 24 h of ICU admission</small>
+    </div>
+
+    <div class="field">
+      <label>Vasopressor use within 24 h</label>
+      <div class="row-binary">
+        <label><input type="radio" name="vaso_24h" value="1"> Yes</label>
+        <label><input type="radio" name="vaso_24h" value="0" checked> No</label>
+      </div>
+      <small>Norepinephrine, epinephrine, dopamine, vasopressin, etc.</small>
+    </div>
+
+    <div class="field">
+      <label for="wbc_min">Nadir white blood cell count (K/&micro;L)</label>
+      <input type="number" id="wbc_min" step="0.1" placeholder="e.g. 6.8">
+      <small>Minimum within first 24 h of ICU admission</small>
+    </div>
+
+    <div class="field">
+      <label for="urineoutput">24-hour urine output (mL)</label>
+      <input type="number" id="urineoutput" step="10" min="0" placeholder="e.g. 1650">
+      <small>Enter whole mL (e.g. 1650); decimals lose precision</small>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="calculate()">Calculate infection-related probability</button>
+    <button class="btn-secondary" onclick="loadExample()">Load example (intermediate risk)</button>
+    <button class="btn-secondary" onclick="resetForm()">Reset</button>
+  </div>
+
+  <div class="result-box" id="result" style="display:none;">
+    <div>
+      <span class="prob" id="probText">--</span>
+      <span class="risk-band" id="riskBand">--</span>
+    </div>
+    <div class="details" id="riskDetail"></div>
+    <div class="details" id="lpDetail" style="margin-top:.4rem;"></div>
+  </div>
+
+  <h3>Model equation (raw scale, copy-ready)</h3>
+  <div class="equation">logit(p) = 1.6493
+  + 0.0106 &times; BUN_max
+  &minus; 0.3400 &times; Calcium_min
+  + 0.8743 &times; Fever38
+  &minus; 0.7124 &times; Hypothermia
+  + 0.3239 &times; log(NLR)
+  &minus; 0.0157 &times; MAP_mean
+  + 0.0685 &times; RespRate_mean
+  + 0.5342 &times; Vasopressor24h
+  + 0.0258 &times; WBC_min
+  &minus; 0.0001 &times; UrineOutput24h
+
+p = exp(logit) / (1 + exp(logit))</div>
+
+  <h3>Variable definitions &amp; units</h3>
+  <table>
+    <thead><tr><th>Variable</th><th>Definition</th><th>Unit / note</th></tr></thead>
+    <tbody>
+      <tr><td>BUN_max</td><td>Peak blood urea nitrogen</td><td>mg/dL, first 24 h of ICU</td></tr>
+      <tr><td>Calcium_min</td><td>Nadir serum calcium</td><td>mg/dL, first 24 h of ICU</td></tr>
+      <tr><td>Fever38</td><td>Fever</td><td>Peak temperature &ge; 38.0 &deg;C = 1, else 0</td></tr>
+      <tr><td>Hypothermia</td><td>Hypothermia</td><td>Nadir temperature &lt; 36.0 &deg;C = 1, else 0</td></tr>
+      <tr><td>NLR</td><td>Neutrophil/lymphocyte ratio</td><td>Natural log entered; &lt;0.1 floored to 0.1</td></tr>
+      <tr><td>MAP_mean</td><td>Mean arterial pressure</td><td>mmHg, first 24 h of ICU</td></tr>
+      <tr><td>RespRate_mean</td><td>Respiratory rate</td><td>breaths/min, first 24 h of ICU</td></tr>
+      <tr><td>Vasopressor24h</td><td>Vasopressor use</td><td>Used within 24 h of ICU = 1, else 0</td></tr>
+      <tr><td>WBC_min</td><td>Nadir white blood cell count</td><td>K/&micro;L, first 24 h of ICU</td></tr>
+      <tr><td>UrineOutput24h</td><td>24-hour urine output</td><td>mL</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:1.5rem;">Risk stratification (used in this study)</h3>
+  <table>
+    <thead><tr><th>Predicted probability</th><th>Stratum</th><th>Clinical interpretation</th></tr></thead>
+    <tbody>
+      <tr><td>&lt; 0.40</td><td><span class="risk-band low">Low</span></td><td>Infection-related acute brain dysfunction unlikely; still evaluate non-infectious etiologies, with cultures and imaging as indicated.</td></tr>
+      <tr><td>0.40 &ndash; 0.60</td><td><span class="risk-band intermediate">Intermediate</span></td><td>Further differentiation required; re-assess dynamically while awaiting cultures.</td></tr>
+      <tr><td>&ge; 0.60</td><td><span class="risk-band high">High</span></td><td>Infection-related etiology likely; empirical antimicrobials and etiologic workup are likely beneficial.</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+<script>
+  const BETA = {
+    intercept: 1.6493,
+    bun_max: 0.0106,
+    calcium_min: -0.3400,
+    fever38: 0.8743,
+    hypotherm: -0.7124,
+    log_nlr: 0.3239,
+    mbp_mean: -0.0157,
+    resp_rate_mean: 0.0685,
+    vaso_24h: 0.5342,
+    wbc_min: 0.0258,
+    urineoutput: -0.0001
+  };
+
+  function getRadio(name) {
+    return parseFloat(document.querySelector('input[name="' + name + '"]:checked').value);
+  }
+
+  function getVal(id) {
+    const v = parseFloat(document.getElementById(id).value);
+    return isNaN(v) ? null : v;
+  }
+
+  function calculate() {
+    const bun = getVal('bun_max');
+    const ca = getVal('calcium_min');
+    const nlr = getVal('nlr');
+    const map = getVal('mbp_mean');
+    const rr = getVal('resp_rate_mean');
+    const wbc = getVal('wbc_min');
+    const uo = getVal('urineoutput');
+    const fever = getRadio('fever38');
+    const hypo = getRadio('hypotherm');
+    const vaso = getRadio('vaso_24h');
+
+    const missing = [];
+    if (bun === null) missing.push('BUN');
+    if (ca === null) missing.push('Calcium');
+    if (nlr === null) missing.push('NLR');
+    if (map === null) missing.push('MAP');
+    if (rr === null) missing.push('RespRate');
+    if (wbc === null) missing.push('WBC');
+    if (uo === null) missing.push('Urine output');
+    if (missing.length > 0) {
+      alert('Please complete the following: ' + missing.join(', '));
+      return;
+    }
+
+    const logNlr = Math.log(Math.max(nlr, 0.1));
+    let lp = BETA.intercept
+      + BETA.bun_max * bun
+      + BETA.calcium_min * ca
+      + BETA.fever38 * fever
+      + BETA.hypotherm * hypo
+      + BETA.log_nlr * logNlr
+      + BETA.mbp_mean * map
+      + BETA.resp_rate_mean * rr
+      + BETA.vaso_24h * vaso
+      + BETA.wbc_min * wbc
+      + BETA.urineoutput * uo;
+
+    const p = Math.exp(lp) / (1 + Math.exp(lp));
+    displayResult(p, lp);
+  }
+
+  function displayResult(p, lp) {
+    const box = document.getElementById('result');
+    const pct = (p * 100).toFixed(1) + '%';
+    let band = '', cls = '', detail = '';
+    if (p < 0.40) {
+      band = 'Low'; cls = 'low';
+      detail = 'Recommendation: continue routine monitoring, prioritize non-infectious etiologies of acute brain dysfunction, and obtain cultures/imaging as indicated.';
+    } else if (p < 0.60) {
+      band = 'Intermediate'; cls = 'intermediate';
+      detail = 'Recommendation: differentiate further while awaiting microbiologic results; consider limited empirical coverage if infection is strongly suspected.';
+    } else {
+      band = 'High'; cls = 'high';
+      detail = 'Recommendation: infection-related acute brain dysfunction is likely; empirical antimicrobials and etiologic workup are likely beneficial.';
+    }
+    document.getElementById('probText').textContent = pct;
+    const bandEl = document.getElementById('riskBand');
+    bandEl.textContent = band; bandEl.className = 'risk-band ' + cls;
+    document.getElementById('riskDetail').textContent = detail;
+    document.getElementById('lpDetail').textContent = 'Linear predictor logit = ' + lp.toFixed(3) + ' (intercept included)';
+    box.style.display = 'block';
+  }
+
+  function loadExample() {
+    document.getElementById('bun_max').value = 25;
+    document.getElementById('calcium_min').value = 8.0;
+    document.querySelector('input[name="fever38"][value="0"]').checked = true;
+    document.querySelector('input[name="hypotherm"][value="0"]').checked = true;
+    document.getElementById('nlr').value = 8;
+    document.getElementById('mbp_mean').value = 70;
+    document.getElementById('resp_rate_mean').value = 22;
+    document.querySelector('input[name="vaso_24h"][value="0"]').checked = true;
+    document.getElementById('wbc_min').value = 5;
+    document.getElementById('urineoutput').value = 1300;
+    calculate();
+  }
+
+  function resetForm() {
+    document.querySelectorAll('input[type="number"]').forEach(el => el.value = '');
+    document.querySelectorAll('input[type="radio"][value="0"]').forEach(el => el.checked = true);
+    document.getElementById('result').style.display = 'none';
+  }
+</script>
+</body>
+</html>
