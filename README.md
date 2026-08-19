@@ -47,6 +47,8 @@ Each R script sets the repository root via `setwd()` at the top — adjust it to
 
 MIMIC-IV and eICU-CRD are credentialed de-identified databases from PhysioNet under a data use agreement that **prohibits public redistribution**. `data/` is therefore gitignored; researchers must obtain the raw databases independently and re-run `sql/` + `R/` to reproduce all aggregate results.
 
+The analysis code, full model equation, and interactive bilingual (EN/ZH) web risk calculator are archived under the version-specific DOI **10.5281/zenodo.22007064** and deployed at **https://morrosun.github.io/ctd-icu-abd-prediction/**.
+
 ## License / 许可
 
 Code released under the **MIT License**. No license is asserted over MIMIC-IV / eICU-CRD data.
