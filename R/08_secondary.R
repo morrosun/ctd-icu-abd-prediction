@@ -5,7 +5,7 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/NPSLE2_analysis")
+setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
 suppressPackageStartupMessages({library(mice); library(pROC); library(dplyr); library(glmnet)})
 
 vo  <- readRDS("data/val_objs.rds")

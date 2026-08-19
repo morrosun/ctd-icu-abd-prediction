@@ -1,7 +1,7 @@
 # 04b_sanity.R  关键系数方向的粗关联核查
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/NPSLE2_analysis")
+setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
 dev <- readRDS("data/dev.rds"); ext <- readRDS("data/ext.rds")
 
 chk <- function(d, v, lab) {

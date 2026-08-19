@@ -4,7 +4,7 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/NPSLE2_analysis")
+setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
 set.seed(20260807)
 suppressPackageStartupMessages({
   library(mice); library(pROC); library(glmnet); library(ranger); library(xgboost)

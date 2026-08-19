@@ -1,6 +1,6 @@
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/NPSLE2_analysis")
+setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
 o <- read.csv("out/Table1_baseline_by_infection.csv", check.names = FALSE)
 rownames(o) <- make.unique(o[[1]])
 p <- suppressWarnings(as.numeric(gsub("[<>]", "", o[, "p"])))
