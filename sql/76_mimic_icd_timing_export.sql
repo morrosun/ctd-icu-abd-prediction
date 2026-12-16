@@ -91,7 +91,7 @@ FROM npsle2.cohort c LEFT JOIN lab ON lab.stay_id=c.stay_id
 GROUP BY c.stay_id;
 CREATE INDEX ON npsle2.crp72(stay_id);
 
-\copy (SELECT l.stay_id, l.inf_conf, l.inf_cul, i.immuno_any, i.intensive_immunosupp, i.steroid_sys, i.hcq, b.crp_max_24h, cr.crp_max_72h FROM npsle2.label_main l JOIN npsle2.immuno_all i USING(stay_id) JOIN npsle2.biomarker_cov b USING(stay_id) JOIN npsle2.crp72 cr USING(stay_id) ORDER BY l.stay_id) TO 'D:/BaiduSyncdisk/MIMIC/NPSLE2/data/mimic_immuno_bio.csv' WITH (FORMAT csv, HEADER true);
+\copy (SELECT l.stay_id, l.inf_conf, l.inf_cul, i.immuno_any, i.intensive_immunosupp, i.steroid_sys, i.hcq, b.crp_max_24h, cr.crp_max_72h FROM npsle2.label_main l JOIN npsle2.immuno_all i USING(stay_id) JOIN npsle2.biomarker_cov b USING(stay_id) JOIN npsle2.crp72 cr USING(stay_id) ORDER BY l.stay_id) TO 'data/mimic_immuno_bio.csv'  -- client-side path relative to psql working directory WITH (FORMAT csv, HEADER true);
 
 \echo 'exported data/mimic_immuno_bio.csv'
 SELECT COUNT(*) AS crp72_available FROM npsle2.crp72 WHERE crp_max_72h IS NOT NULL;

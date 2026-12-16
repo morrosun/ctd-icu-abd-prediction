@@ -5,7 +5,14 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 suppressPackageStartupMessages({library(ggplot2); library(grid)})
 
 # ---------------------------------------------------------------------
@@ -99,7 +106,7 @@ grid.newpage()
 pushViewport(viewport(x = 0.5, y = 0.5, width = 0.98, height = 0.98))
 
 # ---- 两侧队列 ----
-draw_panel("L", "开发队列  Development cohort", "MIMIC-IV v3.1 (2008\u20132022, single centre)",
+draw_panel("L", "开发队列  Development cohort", "MIMIC-IV v2.2 (2008\u20132022, single centre)",
            att$MIMIC, excl$MIMIC, COL_MAIN, FILL_DEV, "分析队列（全 CTD）")
 draw_panel("R", "外部验证队列  External validation", "eICU-CRD v2.0 (2014\u20132015, 44 hospitals)",
            att$eICU, excl$eICU, COL_EXT, FILL_EXT, "外部验证队列")
@@ -154,7 +161,7 @@ invisible(dev.off())
 pdf("fig/Fig1_STROBE.pdf", width = 11.3, height = 8.2)
 grid.newpage()
 pushViewport(viewport(x = 0.5, y = 0.5, width = 0.98, height = 0.98))
-draw_panel("L", "开发队列  Development cohort", "MIMIC-IV v3.1 (2008\u20132022, single centre)",
+draw_panel("L", "开发队列  Development cohort", "MIMIC-IV v2.2 (2008\u20132022, single centre)",
            att$MIMIC, excl$MIMIC, COL_MAIN, FILL_DEV, "分析队列（全 CTD）")
 draw_panel("R", "外部验证队列  External validation", "eICU-CRD v2.0 (2014\u20132015, 44 hospitals)",
            att$eICU, excl$eICU, COL_EXT, FILL_EXT, "外部验证队列")

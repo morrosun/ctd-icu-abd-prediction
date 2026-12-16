@@ -7,7 +7,14 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 set.seed(20260807)
 suppressPackageStartupMessages({library(mice); library(glmnet); library(pROC); library(dplyr)})
 
@@ -163,6 +170,13 @@ write.csv(cmp, "out/10_培养阳性_与主模型对比.csv", row.names = FALSE)
 cat("\n===== 培养阳性结局：主模型 vs 重新建模 =====\n")
 print(cmp, row.names = FALSE)
 
+# -----------------------------------------------------------------
+# NOTE on AUC口径: "主模型系数（未重新训练）对培养阳性" uses the mean of the
+# linear predictors across imputed datasets (LP-averaging), giving AUC 0.693.
+# The main text reports 0.691 from 06b/12, which averages probabilities
+# (p = plogis(LP)) across imputations before scoring. The two differ only by
+# this averaging order; the manuscript consistently uses the probability-
+# averaged value (0.691). This table is retained for audit traceability.
 # -----------------------------------------------------------------
 # 变量一致性表
 # -----------------------------------------------------------------

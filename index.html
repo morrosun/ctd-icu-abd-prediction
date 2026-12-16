@@ -34,6 +34,12 @@
     }
     h1 { font-size: 1.45rem; margin: 0 0 .5rem; color: var(--primary); }
     .subtitle { color: var(--muted); font-size: .95rem; margin-bottom: 1.5rem; }
+    .model-toggle {
+      background: #eef5fb; border-left: 4px solid #2C7FB8; padding: .75rem 1rem;
+      border-radius: 6px; font-size: .9rem; margin-bottom: 1.5rem;
+    }
+    .model-toggle label { margin-right: 1rem; font-weight: normal; }
+    .model-toggle small { display: block; color: var(--muted); margin-top: .35rem; }
     .notice {
       background: #fff3cd;
       border-left: 4px solid #f0ad4e;
@@ -126,6 +132,18 @@
     <strong>Research &amp; validation note:</strong>
     This calculator is intended for <strong>research demonstration</strong> and as an <strong>adjunct to clinical decision-making</strong>; it has not been validated in a prospective cohort.
     External validation (eICU-CRD, n = 110) indicated that an intercept recalibration of <strong>&minus;1.23</strong> is required. If the target population's event prevalence differs substantially from MIMIC-IV, local recalibration is recommended before use.
+  </div>
+
+  <div class="notice" style="border-left-color:#C0392B;background:#fdecea;">
+    <strong>Intended-use note:</strong>
+    Use is recommended only in patients with <strong>GCS &gt; 8 and without vasculitis</strong>; discrimination is limited in severe consciousness impairment and vasculitis (AUC &asymp; 0.65). Against an antibiotic-independent culture-positive reference, net benefit was negative at thresholds 0.10&ndash;0.30, so this tool is an adjunct to clinical judgment, not a basis for withholding indicated antibiotics.
+  </div>
+
+  <div class="model-toggle">
+    <strong>Model:</strong>
+    <label><input type="radio" name="model" value="full" checked> Full (10 variables)</label>
+    <label><input type="radio" name="model" value="reduced"> Reduced (6 variables)</label>
+    <small id="modelHint">The reduced model uses only BUN, nadir calcium, fever, hypothermia, NLR and mean respiratory rate; MAP, vasopressor, lowest WBC and urine output are not required.</small>
   </div>
 
   <div class="grid">
@@ -227,6 +245,17 @@
 
 p = exp(logit) / (1 + exp(logit))</div>
 
+  <h3>Reduced model equation (6 variables, raw scale)</h3>
+  <div class="equation">logit(p) = 0.6391
+  + 0.0110 &times; BUN_max
+  &minus; 0.3793 &times; Calcium_min
+  + 0.8638 &times; Fever38
+  &minus; 0.5987 &times; Hypothermia
+  + 0.3850 &times; log(NLR)
+  + 0.0758 &times; RespRate_mean
+
+p = exp(logit) / (1 + exp(logit))</div>
+
   <h3>Variable definitions &amp; units</h3>
   <table>
     <thead><tr><th>Variable</th><th>Definition</th><th>Unit / note</th></tr></thead>
@@ -271,6 +300,20 @@ p = exp(logit) / (1 + exp(logit))</div>
     urineoutput: -0.0001
   };
 
+  const BETA_RED = {
+    intercept: 0.6391,
+    bun_max: 0.0110,
+    calcium_min: -0.3793,
+    fever38: 0.8638,
+    hypotherm: -0.5987,
+    log_nlr: 0.3850,
+    resp_rate_mean: 0.0758
+  };
+
+  function getModel() {
+    return document.querySelector('input[name="model"]:checked').value;
+  }
+
   function getRadio(name) {
     return parseFloat(document.querySelector('input[name="' + name + '"]:checked').value);
   }
@@ -281,48 +324,56 @@ p = exp(logit) / (1 + exp(logit))</div>
   }
 
   function calculate() {
+    const model = getModel();
     const bun = getVal('bun_max');
     const ca = getVal('calcium_min');
     const nlr = getVal('nlr');
-    const map = getVal('mbp_mean');
     const rr = getVal('resp_rate_mean');
-    const wbc = getVal('wbc_min');
-    const uo = getVal('urineoutput');
     const fever = getRadio('fever38');
     const hypo = getRadio('hypotherm');
-    const vaso = getRadio('vaso_24h');
-
     const missing = [];
     if (bun === null) missing.push('BUN');
     if (ca === null) missing.push('Calcium');
     if (nlr === null) missing.push('NLR');
-    if (map === null) missing.push('MAP');
     if (rr === null) missing.push('RespRate');
-    if (wbc === null) missing.push('WBC');
-    if (uo === null) missing.push('Urine output');
+    if (model === 'full') {
+      if (getVal('mbp_mean') === null) missing.push('MAP');
+      if (getVal('wbc_min') === null) missing.push('WBC');
+      if (getVal('urineoutput') === null) missing.push('Urine output');
+    }
     if (missing.length > 0) {
       alert('Please complete the following: ' + missing.join(', '));
       return;
     }
 
     const logNlr = Math.log(Math.max(nlr, 0.1));
-    let lp = BETA.intercept
-      + BETA.bun_max * bun
-      + BETA.calcium_min * ca
-      + BETA.fever38 * fever
-      + BETA.hypotherm * hypo
-      + BETA.log_nlr * logNlr
-      + BETA.mbp_mean * map
-      + BETA.resp_rate_mean * rr
-      + BETA.vaso_24h * vaso
-      + BETA.wbc_min * wbc
-      + BETA.urineoutput * uo;
-
+    let lp;
+    if (model === 'reduced') {
+      lp = BETA_RED.intercept
+        + BETA_RED.bun_max * bun
+        + BETA_RED.calcium_min * ca
+        + BETA_RED.fever38 * fever
+        + BETA_RED.hypotherm * hypo
+        + BETA_RED.log_nlr * logNlr
+        + BETA_RED.resp_rate_mean * rr;
+    } else {
+      lp = BETA.intercept
+        + BETA.bun_max * bun
+        + BETA.calcium_min * ca
+        + BETA.fever38 * fever
+        + BETA.hypotherm * hypo
+        + BETA.log_nlr * logNlr
+        + BETA.mbp_mean * getVal('mbp_mean')
+        + BETA.resp_rate_mean * rr
+        + BETA.vaso_24h * getRadio('vaso_24h')
+        + BETA.wbc_min * getVal('wbc_min')
+        + BETA.urineoutput * getVal('urineoutput');
+    }
     const p = Math.exp(lp) / (1 + Math.exp(lp));
-    displayResult(p, lp);
+    displayResult(p, lp, model);
   }
 
-  function displayResult(p, lp) {
+  function displayResult(p, lp, model) {
     const box = document.getElementById('result');
     const pct = (p * 100).toFixed(1) + '%';
     let band = '', cls = '', detail = '';
@@ -340,7 +391,8 @@ p = exp(logit) / (1 + exp(logit))</div>
     const bandEl = document.getElementById('riskBand');
     bandEl.textContent = band; bandEl.className = 'risk-band ' + cls;
     document.getElementById('riskDetail').textContent = detail;
-    document.getElementById('lpDetail').textContent = 'Linear predictor logit = ' + lp.toFixed(3) + ' (intercept included)';
+    const modelLabel = (model === 'reduced') ? 'Reduced 6-variable model' : 'Full 10-variable model';
+    document.getElementById('lpDetail').textContent = modelLabel + ' | ' + 'Linear predictor logit = ' + lp.toFixed(3) + ' (intercept included)';
     box.style.display = 'block';
   }
 
@@ -362,6 +414,7 @@ p = exp(logit) / (1 + exp(logit))</div>
     document.querySelectorAll('input[type="number"]').forEach(el => el.value = '');
     document.querySelectorAll('input[type="radio"][value="0"]').forEach(el => el.checked = true);
     document.getElementById('result').style.display = 'none';
+    document.querySelector('input[name="model"][value="full"]').checked = true;
   }
 </script>
 </body>

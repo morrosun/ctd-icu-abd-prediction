@@ -1,6 +1,13 @@
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 o <- read.csv("out/Table1_baseline_by_infection.csv", check.names = FALSE)
 rownames(o) <- make.unique(o[[1]])
 p <- suppressWarnings(as.numeric(gsub("[<>]", "", o[, "p"])))

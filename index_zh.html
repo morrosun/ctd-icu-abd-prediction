@@ -34,6 +34,12 @@
     }
     h1 { font-size: 1.45rem; margin: 0 0 .5rem; color: var(--primary); }
     .subtitle { color: var(--muted); font-size: .95rem; margin-bottom: 1.5rem; }
+    .model-toggle {
+      background: #eef5fb; border-left: 4px solid #2C7FB8; padding: .75rem 1rem;
+      border-radius: 6px; font-size: .9rem; margin-bottom: 1.5rem;
+    }
+    .model-toggle label { margin-right: 1rem; font-weight: normal; }
+    .model-toggle small { display: block; color: var(--muted); margin-top: .35rem; }
     .notice {
       background: #fff3cd;
       border-left: 4px solid #f0ad4e;
@@ -126,6 +132,18 @@
     <strong>研究与验证说明：</strong>
     本计算器用于<strong>研究演示</strong>与<strong>辅助临床决策参考</strong>，尚未在前瞻性队列中验证。
     外部验证（eICU-CRD, n = 110）显示截距需 −1.23 重校准；若目标人群患病率与 MIMIC 差异较大，建议本地重校准后再使用。
+  </div>
+
+  <div class="notice" style="border-left-color:#C0392B;background:#fdecea;">
+    <strong>适用范围说明：</strong>
+    仅推荐用于 <strong>GCS &gt; 8 且非血管炎</strong>的患者；严重意识障碍与血管炎亚组判别力有限（AUC &asymp; 0.65）。以不依赖抗生素的培养阳性为参照时，阈值 0.10&ndash;0.30 的净获益为负；本工具仅为临床判断的辅助，不能作为停用必要抗生素的依据。
+  </div>
+
+  <div class="model-toggle">
+    <strong>模型：</strong>
+    <label><input type="radio" name="model" value="full" checked> 全模型（10 变量）</label>
+    <label><input type="radio" name="model" value="reduced"> 精简模型（6 变量）</label>
+    <small id="modelHint">精简模型仅需 BUN、最低血钙、发热、低体温、NLR 与平均呼吸频率；无需 MAP、血管活性药、最低白细胞与尿量。</small>
   </div>
 
   <div class="grid">
@@ -227,6 +245,17 @@
 
 p = exp(logit) / (1 + exp(logit))</div>
 
+  <h3>精简模型方程（6 变量，原始尺度）</h3>
+  <div class="equation">logit(p) = 0.6391
+  + 0.0110 &times; BUN_max
+  &minus; 0.3793 &times; Calcium_min
+  + 0.8638 &times; Fever38
+  &minus; 0.5987 &times; Hypothermia
+  + 0.3850 &times; log(NLR)
+  + 0.0758 &times; RespRate_mean
+
+p = exp(logit) / (1 + exp(logit))</div>
+
   <h3>变量说明与单位</h3>
   <table>
     <thead><tr><th>变量</th><th>含义</th><th>单位/说明</th></tr></thead>
@@ -271,6 +300,20 @@ p = exp(logit) / (1 + exp(logit))</div>
     urineoutput: -0.0001
   };
 
+  const BETA_RED = {
+    intercept: 0.6391,
+    bun_max: 0.0110,
+    calcium_min: -0.3793,
+    fever38: 0.8638,
+    hypotherm: -0.5987,
+    log_nlr: 0.3850,
+    resp_rate_mean: 0.0758
+  };
+
+  function getModel() {
+    return document.querySelector('input[name="model"]:checked').value;
+  }
+
   function getRadio(name) {
     return parseFloat(document.querySelector('input[name="' + name + '"]:checked').value);
   }
@@ -281,48 +324,56 @@ p = exp(logit) / (1 + exp(logit))</div>
   }
 
   function calculate() {
+    const model = getModel();
     const bun = getVal('bun_max');
     const ca = getVal('calcium_min');
     const nlr = getVal('nlr');
-    const map = getVal('mbp_mean');
     const rr = getVal('resp_rate_mean');
-    const wbc = getVal('wbc_min');
-    const uo = getVal('urineoutput');
     const fever = getRadio('fever38');
     const hypo = getRadio('hypotherm');
-    const vaso = getRadio('vaso_24h');
-
     const missing = [];
     if (bun === null) missing.push('BUN');
     if (ca === null) missing.push('Calcium');
     if (nlr === null) missing.push('NLR');
-    if (map === null) missing.push('MAP');
     if (rr === null) missing.push('RespRate');
-    if (wbc === null) missing.push('WBC');
-    if (uo === null) missing.push('Urine output');
+    if (model === 'full') {
+      if (getVal('mbp_mean') === null) missing.push('MAP');
+      if (getVal('wbc_min') === null) missing.push('WBC');
+      if (getVal('urineoutput') === null) missing.push('Urine output');
+    }
     if (missing.length > 0) {
-      alert('请补全以下变量：' + missing.join('、'));
+      alert('请补全以下变量：' + missing.join(', '));
       return;
     }
 
     const logNlr = Math.log(Math.max(nlr, 0.1));
-    let lp = BETA.intercept
-      + BETA.bun_max * bun
-      + BETA.calcium_min * ca
-      + BETA.fever38 * fever
-      + BETA.hypotherm * hypo
-      + BETA.log_nlr * logNlr
-      + BETA.mbp_mean * map
-      + BETA.resp_rate_mean * rr
-      + BETA.vaso_24h * vaso
-      + BETA.wbc_min * wbc
-      + BETA.urineoutput * uo;
-
+    let lp;
+    if (model === 'reduced') {
+      lp = BETA_RED.intercept
+        + BETA_RED.bun_max * bun
+        + BETA_RED.calcium_min * ca
+        + BETA_RED.fever38 * fever
+        + BETA_RED.hypotherm * hypo
+        + BETA_RED.log_nlr * logNlr
+        + BETA_RED.resp_rate_mean * rr;
+    } else {
+      lp = BETA.intercept
+        + BETA.bun_max * bun
+        + BETA.calcium_min * ca
+        + BETA.fever38 * fever
+        + BETA.hypotherm * hypo
+        + BETA.log_nlr * logNlr
+        + BETA.mbp_mean * getVal('mbp_mean')
+        + BETA.resp_rate_mean * rr
+        + BETA.vaso_24h * getRadio('vaso_24h')
+        + BETA.wbc_min * getVal('wbc_min')
+        + BETA.urineoutput * getVal('urineoutput');
+    }
     const p = Math.exp(lp) / (1 + Math.exp(lp));
-    displayResult(p, lp);
+    displayResult(p, lp, model);
   }
 
-  function displayResult(p, lp) {
+  function displayResult(p, lp, model) {
     const box = document.getElementById('result');
     const pct = (p * 100).toFixed(1) + '%';
     let band = '', cls = '', detail = '';
@@ -340,7 +391,8 @@ p = exp(logit) / (1 + exp(logit))</div>
     const bandEl = document.getElementById('riskBand');
     bandEl.textContent = band; bandEl.className = 'risk-band ' + cls;
     document.getElementById('riskDetail').textContent = detail;
-    document.getElementById('lpDetail').textContent = '线性预测值 logit = ' + lp.toFixed(3) + '（截距已含）';
+    const modelLabel = (model === 'reduced') ? '精简模型（6 变量）' : '全模型（10 变量）';
+    document.getElementById('lpDetail').textContent = modelLabel + ' | ' + '线性预测值 logit = ' + lp.toFixed(3) + ' （截距已含）';
     box.style.display = 'block';
   }
 
@@ -362,6 +414,7 @@ p = exp(logit) / (1 + exp(logit))</div>
     document.querySelectorAll('input[type="number"]').forEach(el => el.value = '');
     document.querySelectorAll('input[type="radio"][value="0"]').forEach(el => el.checked = true);
     document.getElementById('result').style.display = 'none';
+    document.querySelector('input[name="model"][value="full"]').checked = true;
   }
 </script>
 </body>

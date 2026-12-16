@@ -7,9 +7,16 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 set.seed(20260807)
-suppressPackageStartupMessages({ library(pROC); library(dplyr) })
+suppressPackageStartupMessages({ library(pROC); library(dplyr); library(mice) })
 
 dev <- readRDS("data/dev.rds")
 mo  <- readRDS("data/model_objs.rds")
@@ -61,16 +68,18 @@ auc_base <- auc_pool(fml, imp_list)
 auc_imm  <- auc_pool(reformulate(c(sel_vars,"immuno_any"), "inf_conf"), imp_cov)
 auc_int  <- auc_pool(reformulate(c(sel_vars,"intensive"),  "inf_conf"), imp_cov)
 
-# 合并后 immuno_any 的 OR
+# 合并后 immuno_any 的 OR —— 用 Rubin 规则合并（含插补间方差），而非仅对 vcov 取均值
 fl <- lapply(imp_cov, function(d) glm(reformulate(c(sel_vars,"immuno_any"),"inf_conf"),data=d,family=binomial))
-b_imm <- rowMeans(sapply(fl, coef))
-se_imm <- sqrt(rowMeans(sapply(fl, function(f) diag(vcov(f)))))
-or_imm <- exp(b_imm["immuno_any"]); ci_imm <- exp(b_imm["immuno_any"]+c(-1.96,1.96)*se_imm["immuno_any"])
+pool_imm <- summary(pool(fl), conf.int = TRUE)
+b_imm <- setNames(pool_imm$estimate, as.character(pool_imm$term))   # pooled coefficients
+imm_row <- pool_imm[as.character(pool_imm$term) == "immuno_any", ]
+or_imm <- exp(imm_row$estimate); ci_imm <- exp(c(imm_row[["2.5 %"]], imm_row[["97.5 %"]]))
 cat(sprintf("\n#6 敏感性：主模型表观 AUC=%.3f；+免疫抑制=%.3f；+强化治疗=%.3f\n",
             auc_base, auc_imm, auc_int))
-cat(sprintf("   免疫抑制暴露(校正后) OR=%.2f (%.2f-%.2f)\n", or_imm, ci_imm[1], ci_imm[2]))
-# 主系数变化幅度
-b_base <- rowMeans(sapply(imp_list, function(d) coef(glm(fml,data=d,family=binomial))))
+cat(sprintf("   免疫抑制暴露(校正后, Rubin pooled) OR=%.2f (%.2f-%.2f)\n", or_imm, ci_imm[1], ci_imm[2]))
+# 主系数变化幅度（均以 Rubin pooled 估计为准）
+pool_base <- summary(pool(lapply(imp_list, function(d) glm(fml,data=d,family=binomial))), conf.int = TRUE)
+b_base <- setNames(pool_base$estimate, as.character(pool_base$term))
 delta <- data.frame(variable=sel_vars,
                     beta_base=round(b_base[sel_vars],4),
                     beta_adj =round(b_imm[sel_vars],4))

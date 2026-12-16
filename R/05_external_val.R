@@ -4,7 +4,14 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 set.seed(20260807)
 suppressPackageStartupMessages({
   library(mice); library(pROC); library(glmnet); library(ranger); library(xgboost)
@@ -36,7 +43,10 @@ saveRDS(eimp_list, "data/imp_list_ext.rds")
 # 2. 主模型外部验证（用 MIMIC 合并系数直接打分）
 # ---------------------------------------------------------------------
 fit_list <- lapply(imp_list, function(d) glm(fml, data = d, family = binomial))
-beta <- rowMeans(sapply(fit_list, coef))          # Rubin 合并（系数取均值）
+# Rubin 规则合并系数（点估计 = 各插补集系数均值）；与 04_model_dev.R 保存的
+# mo$beta_pooled 一致。用 mice::pool 显式计算以保持全流水线口径统一。
+beta <- setNames(summary(mice::pool(fit_list))$estimate,
+                 as.character(summary(mice::pool(fit_list))$term))
 cat("主模型系数（用于外部打分）：\n"); print(round(beta, 4))
 
 lp_of <- function(d) {

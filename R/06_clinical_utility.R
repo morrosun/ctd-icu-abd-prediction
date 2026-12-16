@@ -6,7 +6,14 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 suppressPackageStartupMessages({library(pROC)})
 
 vo  <- readRDS("data/val_objs.rds")
@@ -67,17 +74,23 @@ cat("\n===== 决策曲线净获益（关键阈值）=====\n")
 for (s in unique(dd$set)) {
   sub <- dd[dd$set==s & round(dd$threshold,2) %in% show, ]
   cat(sprintf("\n[%s]\n", s))
-  print(data.frame(阈值概率=round(sub$threshold,2),
-                   模型净获益=round(sub$NB_model,4),
-                   全部抗感染=round(sub$NB_treat_all,4),
-                   均不抗感染=0,
-                   模型优势=round(sub$NB_model - pmax(sub$NB_treat_all,0),4)), row.names=FALSE)
+  print(data.frame(threshold=round(sub$threshold,2),
+                   model_NB=round(sub$NB_model,4),
+                   treat_all=round(sub$NB_treat_all,4),
+                   treat_none=0,
+                   model_advantage=round(sub$NB_model - pmax(sub$NB_treat_all,0),4)), row.names=FALSE)
 }
 
 # ---------------------------------------------------------------------
 # 3. 与现行经验性抗生素策略的直接对比
+# !! INTERNAL REFERENCE ONLY - NOT USED IN THE MANUSCRIPT !!
+# The primary label inf_conf contains an antibiotic component (abx_early);
+# comparing net benefit against actual prescribing under this label is
+# circular. The manuscript instead uses the antibiotic-independent
+# culture-positive reference in 06b_strategy_unbiased.R / 12_culture_dca.R.
+# This table is retained solely for audit traceability.
 # ---------------------------------------------------------------------
-cat("\n\n===== 现行策略 vs 模型辅助策略 =====\n")
+cat("\n\n===== 现行策略 vs 模型辅助策略 (INTERNAL ONLY) =====\n")
 cmp_strategy <- function(y, p, abx, thr, label) {
   # 现行：实际给药情况
   cur_treat <- sum(abx == 1)

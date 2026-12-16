@@ -22,7 +22,13 @@ A self-contained, client-side (no server, no data leaves the browser) risk calcu
 - English: https://morrosun.github.io/ctd-icu-abd-prediction/index.html
 - 中文: https://morrosun.github.io/ctd-icu-abd-prediction/index_zh.html
 
-The calculator embeds the final parsimonious model coefficients; open the file directly or host it anywhere static.
+The calculator embeds the final parsimonious model coefficients and offers two models via a toggle:
+- **Full model (10 variables)** — the primary model (apparent AUC 0.763, optimism-corrected 0.712; external eICU-CRD AUC 0.821).
+- **Reduced model (6 variables)** — fever, hypothermia, log(NLR), respiratory rate, BUN, nadir calcium (apparent AUC 0.741, fixed-set optimism-corrected 0.727; external AUC 0.783). Added in response to reviewer requests for a more parsimonious specification.
+
+Use is recommended only in patients with **GCS > 8 and without vasculitis** (discrimination ~0.65 otherwise). Against an antibiotic-independent culture-positive reference, decision-curve net benefit is negative at thresholds 0.10–0.30. The tool is a research adjunct, not a replacement for clinical judgment.
+
+Open the file directly or host it anywhere static.
 
 ## Pipeline order / 运行顺序
 
@@ -34,13 +40,15 @@ The calculator embeds the final parsimonious model coefficients; open the file d
 6. `R/06_clinical_utility.R`, `R/06b_strategy_unbiased.R` — decision-curve analyses.
 7. `R/07_figures.R` — forest plot, ROC, etc.
 8. `R/08_secondary.R` … `R/12_culture_dca.R` — secondary / sensitivity / culture-positive analyses.
+   - `R/13_revision_calib_reduced.R` — reviewer-response reanalysis: calibration curves (development + external) and the reduced 6-variable model; writes calibration data and full-vs-reduced performance to `out/13_*.csv`.
+   - `R/14_delong_pooled_recheck.R` — recomputes Table 3 DeLong P values with the pooled linear predictor (Rubin-merged coefficients); writes `out/14_delong_pooled_recheck.csv`.
 9. `R/03_table1_eicu.R`, `R/04b_sanity.R`, `R/09_strobe.R` — eICU Table 1, sanity checks, STROBE flowchart numbers.
 
-Each R script sets the repository root via `setwd()` at the top — adjust it to your clone location (or use `here::here()`).
+Each R script derives the repository root from its own path (via `commandArgs()`), so it runs from any clone location and any working directory.
 
 ## Environment / 环境
 
-- R >= 4.0 with: `dplyr`, `mice`, `glmnet`, `rms`, `pROC`, `rmda`, `ggplot2`, …
+- R 4.6.0 for the primary analysis; R 4.6.2 for the reviewer-response reanalysis (`R/13_revision_calib_reduced.R`), with: `dplyr`, `mice`, `glmnet`, `rms`, `pROC`, `rmda`, `ggplot2`, …
 - PostgreSQL 14+ with **MIMIC-IV v2.2** and **eICU-CRD** loaded (PhysioNet credentialing required).
 
 ## Data availability / 数据可用性

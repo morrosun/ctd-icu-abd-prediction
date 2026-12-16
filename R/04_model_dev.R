@@ -6,7 +6,14 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 set.seed(20260807)
 suppressPackageStartupMessages({
   library(mice); library(glmnet); library(pROC); library(dplyr)
@@ -99,6 +106,8 @@ cat("\n===== 主模型（多重插补合并后）=====\n")
 print(coef_tab, row.names = FALSE)
 
 # 保存合并后的系数向量，供外部验证使用
+# 保存合并后的系数向量，供外部验证使用（Rubin 规则点估计 = 各插补集系数均值；
+# 与 05_external_val.R / 13_revision_calib_reduced.R 的 pool() 口径一致）
 beta_pooled <- setNames(pooled$estimate, as.character(pooled$term))
 
 # ---------------------------------------------------------------------

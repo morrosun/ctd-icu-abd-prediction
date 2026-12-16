@@ -7,7 +7,14 @@
 # =====================================================================
 # ROOT: repository root. Adjust to your clone location,
 # or use setwd(here::here()) after installing the {here} package.
-setwd("D:/BaiduSyncdisk/MIMIC/ctd-icu-abd-prediction")
+# Portable repository root: derive from the script path given to Rscript.
+# Works from any clone location and any current directory; no extra packages.
+.SCRIPT <- sub("^--file=", "", commandArgs(FALSE)[grep("^--file=", commandArgs(FALSE))])
+if (length(.SCRIPT) && file.exists(.SCRIPT)) {
+  setwd(dirname(dirname(normalizePath(.SCRIPT))))   # <root>/R/script.R -> <root>
+} else {
+  setwd(if (dir.exists("R")) getwd() else normalizePath(".."))
+}
 suppressPackageStartupMessages({library(pROC)})
 vo  <- readRDS("data/val_objs.rds")
 dev <- readRDS("data/dev.rds")
@@ -16,7 +23,7 @@ cat("===== MIMIC 标签构成 =====\n")
 cat(sprintf("inf_conf(主标签) = %d (%.1f%%)\n", sum(dev$inf_conf), 100*mean(dev$inf_conf)))
 cat(sprintf("inf_cul (培养阳性, 与用药无关) = %d (%.1f%%)\n", sum(dev$inf_cul), 100*mean(dev$inf_cul)))
 cat(sprintf("abx_early(早期经验性抗生素) = %d (%.1f%%)\n", sum(dev$abx_early), 100*mean(dev$abx_early)))
-print(table(培养阳性=dev$inf_cul, 早期抗生素=dev$abx_early))
+print(table(culture_pos=dev$inf_cul, early_abx=dev$abx_early))
 
 # ---------------------------------------------------------------------
 # 1. 模型对「培养阳性」的判别力（未在此结局上训练，属外推检验）
@@ -60,13 +67,13 @@ write.csv(rows, "out/06b_策略对比_培养阳性参照.csv", row.names = FALSE
 cat("\n===== 现行用药 vs 模型风险分层（MIMIC）=====\n")
 dev$risk_grp <- cut(p, c(0, 0.4, 0.6, 1), labels = c("低风险(<0.40)","中风险(0.40-0.60)","高风险(>=0.60)"))
 tb <- data.frame(
-  风险层  = levels(dev$risk_grp),
+  risk_stratum = levels(dev$risk_grp),
   n       = as.integer(table(dev$risk_grp)),
-  实际用药率 = round(100*tapply(dev$abx_early, dev$risk_grp, mean), 1),
-  培养阳性率 = round(100*tapply(dev$inf_cul,   dev$risk_grp, mean), 1),
-  主标签感染率 = round(100*tapply(dev$inf_conf, dev$risk_grp, mean), 1),
-  院内死亡率 = round(100*tapply(dev$death_hosp, dev$risk_grp, mean), 1),
-  d90死亡率  = round(100*tapply(dev$death_90d,  dev$risk_grp, mean), 1)
+  abx_pct = round(100*tapply(dev$abx_early, dev$risk_grp, mean), 1),
+  culture_pos_pct = round(100*tapply(dev$inf_cul,   dev$risk_grp, mean), 1),
+  inf_conf_pct = round(100*tapply(dev$inf_conf, dev$risk_grp, mean), 1),
+  death_hosp_pct = round(100*tapply(dev$death_hosp, dev$risk_grp, mean), 1),
+  death_90d_pct  = round(100*tapply(dev$death_90d,  dev$risk_grp, mean), 1)
 )
 print(tb, row.names = FALSE)
 write.csv(tb, "out/06b_风险分层与用药.csv", row.names = FALSE)
